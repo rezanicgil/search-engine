@@ -10,6 +10,7 @@ const initialState = {
   query: '',
   results: [],
   loading: false,
+  latestRequest: null,
   error: null,
   pagination: null,
   filters: {
@@ -90,12 +91,15 @@ const searchSlice = createSlice({
   extraReducers: (builder) => {
     builder
       // Search pending
-      .addCase(performSearch.pending, (state) => {
+      .addCase(performSearch.pending, (state, action) => {
+        state.latestRequest = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       // Search fulfilled
+      // An answer to an earlier search can arrive after a newer one
       .addCase(performSearch.fulfilled, (state, action) => {
+        if (action.meta.requestId !== state.latestRequest) return;
         state.loading = false;
         state.results = action.payload.results;
         state.pagination = {
@@ -107,6 +111,7 @@ const searchSlice = createSlice({
       })
       // Search rejected
       .addCase(performSearch.rejected, (state, action) => {
+        if (action.meta.requestId !== state.latestRequest) return;
         state.loading = false;
         state.error = action.payload;
         state.results = [];

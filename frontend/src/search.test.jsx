@@ -35,7 +35,6 @@ beforeEach(() => {
     return { data: { data }, status: 200, statusText: 'OK', headers: {}, config };
   };
   store.dispatch(resetSearch());
-  render(<App />);
 });
 afterEach(() => {
   cleanup();
@@ -43,6 +42,7 @@ afterEach(() => {
 });
 
 test('typing searches once, after the visitor stops', async () => {
+  render(<App />);
   await title('Everything');
   await userEvent.type(box(), 'C++ basics');
   await title('Found C++ basics');
@@ -50,6 +50,7 @@ test('typing searches once, after the visitor stops', async () => {
 });
 
 test('clearing the box shows everything again', async () => {
+  render(<App />);
   await userEvent.type(box(), 'go{Enter}');
   await title('Found go');
   await userEvent.clear(box());
@@ -57,6 +58,7 @@ test('clearing the box shows everything again', async () => {
 });
 
 test('a slow answer to an old search does not replace the new one', async () => {
+  render(<App />);
   let answerOld;
   answer = ({ query }) => {
     if (query === 'old') return new Promise((resolve) => (answerOld = () => resolve(page(['Old']))));
@@ -76,6 +78,7 @@ test('a slow answer to an old search does not replace the new one', async () => 
 
 test('a new filter goes back to the first page', async () => {
   answer = ({ page: number }) => page([`Page ${number}`], { page: number, total: 20, total_pages: 2 });
+  render(<App />);
   await title('Page 1');
   await userEvent.click(screen.getByRole('button', { name: 'Next' }));
   await title('Page 2');
@@ -85,6 +88,7 @@ test('a new filter goes back to the first page', async () => {
 });
 
 test('a failed search shows what the server said', async () => {
+  render(<App />);
   await title('Everything');
   answer = () => {
     throw Object.assign(new Error('Request failed'), {

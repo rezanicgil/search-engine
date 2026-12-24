@@ -2,7 +2,7 @@
 
 Collects content from a JSON feed and an XML feed, ranks it and makes it searchable from one screen. The API is written in Go, the client in React.
 
-[How I built it](https://www.rezan.dev/project/search-engine) · [Integration tests](https://github.com/rezanicgil/search-engine/actions/workflows/search.yml)
+[How I built it](https://www.rezan.dev/project/search-engine) · [API tests](https://github.com/rezanicgil/search-engine/actions/workflows/search.yml) · [Client tests](https://github.com/rezanicgil/search-engine/actions/workflows/client.yml)
 
 ## Architecture
 
@@ -60,7 +60,7 @@ To run the API outside Docker, copy `backend/.env.example` to `backend/.env`, th
 
 ## Tests
 
-`make test` in `backend` runs the unit tests. The integration workflow runs [search-smoke.sh](backend/tests/search-smoke.sh) against a real MySQL.
+`npm test` in `frontend` runs the whole client in a simulated browser and replaces only the network. It checks that clearing the box shows everything again and that a slow answer to an earlier search does not replace a newer one. `make test` in `backend` runs the unit tests. The integration workflow runs [search-smoke.sh](backend/tests/search-smoke.sh) against a real MySQL.
 
 ## License
 

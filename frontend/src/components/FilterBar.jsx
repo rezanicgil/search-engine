@@ -59,7 +59,7 @@ const FilterBar = ({ filters, onFilterChange, providers = [] }) => {
             onChange={(e) => handleChange('sort_by', e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm"
           >
-            <option value={SORT_OPTIONS.SCORE}>Relevance Score</option>
+            <option value={SORT_OPTIONS.SCORE}>Popularity and freshness</option>
             <option value={SORT_OPTIONS.PUBLISHED_AT}>Published Date</option>
             <option value={SORT_OPTIONS.TITLE}>Title</option>
           </select>
