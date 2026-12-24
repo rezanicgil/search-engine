@@ -154,7 +154,7 @@ const docTemplate = `{
         },
         "/search": {
             "get": {
-                "description": "Search for content with filtering, sorting, and pagination. Results are ranked by relevance score.",
+                "description": "Search for content with filtering, sorting, and pagination. A title must contain every word of the query. Results are sorted by a stored score for popularity and freshness.",
                 "consumes": [
                     "application/json"
                 ],
@@ -168,7 +168,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Search keyword (optional - if empty, returns all content)",
+                        "description": "Words the title must contain (optional - if empty, returns all content)",
                         "name": "query",
                         "in": "query"
                     },

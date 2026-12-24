@@ -7,7 +7,7 @@ import "time"
 // SearchRequest represents the search query parameters
 // This is what the API receives from clients
 type SearchRequest struct {
-	Query      string       `json:"query,omitempty" form:"query"`                                   // Search keyword (optional - if empty, returns all content)
+	Query      string       `json:"query,omitempty" form:"query" binding:"max=500"`                 // Words the title must contain (optional - if empty, returns all content). A title holds 500 characters
 	Type       *ContentType `json:"type,omitempty" form:"type"`                                      // Filter by content type (optional)
 	ProviderID *int         `json:"provider_id,omitempty" form:"provider_id"`                        // Filter by provider (optional)
 	StartDate  *time.Time   `json:"start_date,omitempty" form:"start_date" time_format:"2006-01-02"` // Filter by published_at >= start_date

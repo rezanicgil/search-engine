@@ -21,7 +21,7 @@ flowchart LR
 ### Decisions and trade-offs
 
 - Each feed adapts its wire format to the same [Go interface](backend/internal/provider/base_provider.go). The [JSON](backend/internal/provider/json_provider.go) and [XML](backend/internal/provider/xml_provider.go) implementations parse their own responses. The [sync manager](backend/internal/provider/manager.go) calls the same fetch method for both and owns persistence. A third feed can plug into the manager once its fields map to the shared content model. A change to that model still needs review across providers.
-- MySQL runs full-text title searches and falls back to a substring query for short input. This keeps ingestion and search in one database. Short substring queries can scan more rows.
+- A title must contain every word of the query. Plain words use MySQL's full-text index, which keeps ingestion and search in one database. MySQL reads signs such as `+` and `"` as search operators, so a word like `C++` uses a [substring query](backend/internal/repository/title_query.go) instead. So do short words and common English words, which the index leaves out. Substring queries can scan more rows.
 - The sync command calculates ranking from views or reading time, likes or reactions, content type and freshness. Reads can sort by a stored score, but freshness reflects the last recalculation.
 - Search results have a TTL. Repeated queries can reuse results, but a cached result can lag behind the latest sync.
 
@@ -29,7 +29,7 @@ flowchart LR
 
 The sync identifies content by provider and external ID. A later sequential sync can update an existing record. The current upsert reads before it writes, so schedule a single sync worker when using the same feeds. Content and tags are written separately. Inspect sync errors before treating a run as complete.
 
-The unit tests cover the ranking formula, the request limit and parsing migration statements. The [integration workflow](.github/workflows/search.yml) starts the API against a disposable MySQL 8 database, applies the application migrations, and checks full-text search, short substring queries, filtering, ranking and pagination over HTTP. It does not establish provider availability, search throughput or safe concurrent ingestion. The Compose environment is intended for local development.
+The unit tests cover the search conditions, the ranking formula, the request limit and parsing migration statements. The [integration workflow](.github/workflows/search.yml) starts the API against a disposable MySQL 8 database, applies the application migrations, and checks full-text search, short words, special characters, filtering, ranking and pagination over HTTP. It does not establish provider availability, search throughput or safe concurrent ingestion. The Compose environment is intended for local development.
 
 ## Run it
 

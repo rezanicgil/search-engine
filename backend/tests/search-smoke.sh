@@ -48,4 +48,8 @@ titles 'orchard recipes' '[]'
 titles 'go recipes' '["Go Recipes"]'
 titles 'how to bake' '["How to Bake 100% Rye Bread"]'
 titles 'orch gui' '["Orchard Guide"]'
+
+# A title holds 500 characters, so a longer query is refused before it reaches MySQL.
+status=$(curl -s -o /dev/null -w '%{http_code}' -G http://localhost:8080/api/v1/search --data-urlencode "query=$(printf 'a%.0s' {1..501})")
+[[ "$status" == 400 ]] || { echo "FAIL  501 characters: got $status, want 400"; failed=1; }
 exit "$failed"

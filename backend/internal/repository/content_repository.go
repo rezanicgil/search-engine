@@ -25,7 +25,7 @@ type ContentRepository struct {
 }
 
 // NewContentRepository creates a new ContentRepository instance
-// minFullTextLength controls when to switch between FULLTEXT and LIKE search
+// Words shorter than minFullTextLength are not in the FULLTEXT index and use LIKE
 func NewContentRepository(db *sql.DB, minFullTextLength int) *ContentRepository {
 	if minFullTextLength <= 0 {
 		minFullTextLength = 3
@@ -244,22 +244,7 @@ func (r *ContentRepository) Upsert(c *model.Content) error {
 // Supports keyword search, type filtering, sorting, and pagination
 // ctx is used for timeout and cancellation support
 func (r *ContentRepository) Search(ctx context.Context, req *model.SearchRequest) ([]*model.Content, int, error) {
-	// Build WHERE clause
-	whereClauses := []string{}
-	args := []interface{}{}
-	trimmedQuery := strings.TrimSpace(req.Query)
-	useFullText := len(trimmedQuery) >= r.minFullTextLength
-
-	// Keyword search using FULLTEXT index
-	if req.Query != "" {
-		if useFullText {
-			whereClauses = append(whereClauses, "MATCH(title) AGAINST(? IN BOOLEAN MODE)")
-			args = append(args, trimmedQuery+"*")
-		} else {
-			whereClauses = append(whereClauses, "title LIKE ?")
-			args = append(args, "%"+trimmedQuery+"%")
-		}
-	}
+	whereClauses, args := titleConditions(req.Query, r.minFullTextLength)
 
 	// Type filter
 	if req.Type != nil {
