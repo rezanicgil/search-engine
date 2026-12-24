@@ -1,41 +1,28 @@
 // SearchBar.jsx - Search input component
-// Handles search query input with debouncing and submission
+// Searches half a second after the visitor stops typing, or right away on Enter
 
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const SearchBar = ({ onSearch, initialQuery = '' }) => {
   const [query, setQuery] = useState(initialQuery);
-  const [debounceTimer, setDebounceTimer] = useState(null);
+  const searched = useRef(initialQuery.trim());
 
-  // Debounce search to avoid too many API calls
+  // An empty box is a search too: it shows everything again.
+  const search = () => {
+    const words = query.trim();
+    if (words === searched.current) return;
+    searched.current = words;
+    onSearch(words);
+  };
+
   useEffect(() => {
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-
-    const timer = setTimeout(() => {
-      if (query.trim()) {
-        onSearch(query.trim());
-      }
-    }, 500); // 500ms debounce
-
-    setDebounceTimer(timer);
-
-    return () => {
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-      }
-    };
+    const timer = setTimeout(search, 500);
+    return () => clearTimeout(timer);
   }, [query]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-    if (query.trim()) {
-      onSearch(query.trim());
-    }
+    search();
   };
 
   return (
@@ -58,6 +45,7 @@ const SearchBar = ({ onSearch, initialQuery = '' }) => {
         </div>
         <input
           type="text"
+          aria-label="Search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search for content..."
