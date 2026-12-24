@@ -40,6 +40,9 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: Check formatting
+        run: gofmt -d . | tee "$RUNNER_TEMP/format.diff" && test ! -s "$RUNNER_TEMP/format.diff"
+      - run: go vet ./...
       - run: go test ./...
       - run: go build -o "$RUNNER_TEMP/search-api" ./cmd/api
       - name: Search a seeded MySQL database through the HTTP API
