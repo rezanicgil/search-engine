@@ -172,10 +172,6 @@ func (a *App) setupMiddleware() {
 
 	// Error handling middleware (should be early in the chain)
 	a.router.Use(middleware.ErrorHandlerMiddleware())
-
-	// Rate limiting middleware
-	rateLimiter := a.createRateLimiter()
-	a.router.Use(rateLimiter)
 }
 
 // createRateLimiter creates appropriate rate limiter (Redis or in-memory)
@@ -204,8 +200,10 @@ func (a *App) createRateLimiter() gin.HandlerFunc {
 
 // setupRoutes configures all API routes
 func (a *App) setupRoutes() {
-	// Health check endpoint (before rate limiting)
 	a.router.GET("/health", a.healthCheck)
+
+	// Gin applies this only to the routes below, so a busy client cannot make /health answer 429.
+	a.router.Use(a.createRateLimiter())
 
 	// API v1 routes
 	api := a.router.Group("/api/v1")
