@@ -38,7 +38,7 @@ The list sorts by a column and then by `id`. The first score index could not ret
 | A word in 40,000 titles | 118 ms | 108 ms |
 | A word in 100 titles | 1 ms | 1 ms |
 
-These are medians of 40 searches without the cache. The [Search speed](.github/workflows/search-speed.yml) workflow builds both versions, measures them on the same GitHub machine and fails if a list needs a sort again. [This run](https://github.com/rezanicgil/search-engine/actions/runs/51588347788) produced the table. Most of the remaining 15 ms goes into counting the results for the page numbers. A common word is still slow, because MySQL sorts all its matches by score.
+These are medians of 40 searches without the cache. The [Search speed](.github/workflows/search-speed.yml) workflow builds both versions, measures them on the same GitHub machine and fails if a list needs a sort again. [This run](https://github.com/rezanicgil/search-engine/actions/runs/51588347788) produced the table. [A second run](https://github.com/rezanicgil/search-engine/actions/runs/51588824831) on a slower machine gave 162 ms and 21 ms for the first row, and no difference for the two word searches. Almost all of the remaining time goes into counting the results for the page numbers. A common word is still slow, because MySQL sorts all its matches by score.
 
 ### Reliability and limits
 
