@@ -6,8 +6,6 @@ node_modules/
 
 # Testing
 /coverage
-*.test.js
-*.test.jsx
 *.spec.js
 *.spec.jsx
 
