@@ -1,5 +1,4 @@
-// rate_limiter.go - Rate limiting middleware
-// Prevents API abuse and manages request limits
+// rate_limiter.go - In-memory request limit per IP address
 package middleware
 
 import (
@@ -10,49 +9,49 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// simpleTokenBucket is a very small in-memory token bucket
-// used for IP-based or key-based rate limiting.
-type simpleTokenBucket struct {
-	capacity     int
-	tokens       int
-	refillRate   int          // tokens per interval
-	refillTicker *time.Ticker // refill interval
-	mu           sync.Mutex
+// bucket holds the requests one client has left. It refills from the time that
+// has passed, so an idle client needs no goroutine or timer.
+type bucket struct {
+	tokens float64
+	last   time.Time
 }
 
-func newSimpleTokenBucket(capacity, refillRate int, interval time.Duration) *simpleTokenBucket {
-	if capacity <= 0 {
-		capacity = 60
-	}
-	if refillRate <= 0 {
-		refillRate = capacity
-	}
-	tb := &simpleTokenBucket{
-		capacity:   capacity,
-		tokens:     capacity,
-		refillRate: refillRate,
-	}
-	tb.refillTicker = time.NewTicker(interval)
-	go func() {
-		for range tb.refillTicker.C {
-			tb.mu.Lock()
-			tb.tokens += tb.refillRate
-			if tb.tokens > tb.capacity {
-				tb.tokens = tb.capacity
+type ipLimiter struct {
+	mu        sync.Mutex
+	perMinute float64
+	buckets   map[string]*bucket
+	lastSweep time.Time
+}
+
+func newIPLimiter(perMinute int) *ipLimiter {
+	return &ipLimiter{perMinute: float64(perMinute), buckets: make(map[string]*bucket)}
+}
+
+func (l *ipLimiter) allow(ip string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	// After a quiet minute a bucket is full again, the same as a new one.
+	if now.Sub(l.lastSweep) >= time.Minute {
+		for key, b := range l.buckets {
+			if now.Sub(b.last) >= time.Minute {
+				delete(l.buckets, key)
 			}
-			tb.mu.Unlock()
 		}
-	}()
-	return tb
-}
+		l.lastSweep = now
+	}
 
-func (tb *simpleTokenBucket) Allow() bool {
-	tb.mu.Lock()
-	defer tb.mu.Unlock()
-	if tb.tokens <= 0 {
+	b, ok := l.buckets[ip]
+	if !ok {
+		b = &bucket{tokens: l.perMinute, last: now}
+		l.buckets[ip] = b
+	}
+	b.tokens = min(l.perMinute, b.tokens+now.Sub(b.last).Minutes()*l.perMinute)
+	b.last = now
+	if b.tokens < 1 {
 		return false
 	}
-	tb.tokens--
+	b.tokens--
 	return true
 }
 
@@ -67,31 +66,16 @@ func NewIPRateLimiterMiddleware(cfg RateLimiterConfig) gin.HandlerFunc {
 	if cfg.RequestsPerMinute <= 0 {
 		cfg.RequestsPerMinute = 60
 	}
-
-	var (
-		bucketsMu sync.Mutex
-		buckets   = make(map[string]*simpleTokenBucket)
-	)
+	limiter := newIPLimiter(cfg.RequestsPerMinute)
 
 	return func(c *gin.Context) {
-		ip := c.ClientIP()
-
-		bucketsMu.Lock()
-		bucket, ok := buckets[ip]
-		if !ok {
-			bucket = newSimpleTokenBucket(cfg.RequestsPerMinute, cfg.RequestsPerMinute, time.Minute)
-			buckets[ip] = bucket
-		}
-		bucketsMu.Unlock()
-
-		if !bucket.Allow() {
+		if !limiter.allow(c.ClientIP(), time.Now()) {
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
 				"error":   "rate limit exceeded",
 				"message": "Too many requests, please try again later.",
 			})
 			return
 		}
-
 		c.Next()
 	}
 }
