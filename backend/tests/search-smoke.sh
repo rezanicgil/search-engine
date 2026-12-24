@@ -52,4 +52,13 @@ titles 'orch gui' '["Orchard Guide"]'
 # A title holds 500 characters, so a longer query is refused before it reaches MySQL.
 status=$(curl -s -o /dev/null -w '%{http_code}' -G http://localhost:8080/api/v1/search --data-urlencode "query=$(printf 'a%.0s' {1..501})")
 [[ "$status" == 400 ]] || { echo "FAIL  501 characters: got $status, want 400"; failed=1; }
+# A client that has used up its limit still gets an answer from /health.
+status_of() { curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$1"; }
+for _ in {1..70}; do
+  status=$(status_of /api/v1/providers)
+  [[ "$status" == 429 ]] && break
+done
+[[ "$status" == 429 ]] || { echo "FAIL  70 requests: got $status, want 429"; failed=1; }
+status=$(status_of /health)
+[[ "$status" == 200 ]] || { echo "FAIL  /health after the limit: got $status, want 200"; failed=1; }
 exit "$failed"
