@@ -1,0 +1,58 @@
+name: Search speed
+# Measures the search before and after the sort indexes, on the same machine.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['backend/internal/repository/**', 'backend/migrations/**', '.github/workflows/search-speed.yml']
+permissions:
+  contents: read
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: local-test-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      BEFORE: 3c1b517308fd6f72d92b617708b1c840f3c31afa
+      MYSQL_PWD: local-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Measure
+        run: |
+          git worktree add -q ../before "$BEFORE"
+          cp backend/internal/repository/search_speed_test.go ../before/backend/internal/repository/
+          measure() {
+            mysql -h 127.0.0.1 -u root -e "CREATE DATABASE speed_$1"
+            (cd "$2/backend" && SEARCH_SPEED_DSN="root:$MYSQL_PWD@tcp(127.0.0.1:3306)/speed_$1?parseTime=true" \
+              go test ./internal/repository -run TestSearchSpeed -count=1 -v) > "$1.log" 2>&1 || { tail -50 "$1.log"; exit 1; }
+            { echo "### $1"; grep '^|' "$1.log"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          measure before ../before
+          measure after .
+      - name: Show the query plans
+        run: |
+          plans() {
+            for q in "ORDER BY score DESC, id DESC" "WHERE type = 'video' ORDER BY score DESC, id DESC" "ORDER BY published_at ASC, id ASC" "ORDER BY title ASC, id ASC"; do
+              mysql -h 127.0.0.1 -u root "$1" -e "EXPLAIN SELECT * FROM contents $q LIMIT 10\G" | grep -E " (key|rows|Extra):" | tr -s ' \n' ' '; echo " <- $q"
+            done
+          }
+          echo "before"; plans speed_before
+          echo "after"; plans speed_after | tee after.plans
+          echo "time of the count and of the first page"
+          mysql -h 127.0.0.1 -u root speed_after -e "SET profiling = 1; SELECT COUNT(*) FROM contents; SELECT COUNT(*) FROM contents; SELECT * FROM contents ORDER BY score DESC, id DESC LIMIT 10; SHOW PROFILES" | grep -P "^[1-3]\t0\."
+          # Every list has to come from an index.
+          ! grep filesort after.plans

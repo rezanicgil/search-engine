@@ -294,7 +294,9 @@ func (r *ContentRepository) Search(ctx context.Context, req *model.SearchRequest
 		sortOrder = "DESC" // Default to DESC if invalid
 	}
 
-	orderBy := fmt.Sprintf("ORDER BY %s %s, id DESC", sortBy, sortOrder)
+	// Both columns go in the same direction, so that MySQL can read the rows from an index
+	// instead of sorting the whole table
+	orderBy := fmt.Sprintf("ORDER BY %s %s, id %s", sortBy, sortOrder, sortOrder)
 
 	// Count total results (for pagination)
 	// Use a separate context with timeout for COUNT query to prevent it from blocking too long
