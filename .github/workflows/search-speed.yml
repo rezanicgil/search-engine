@@ -21,7 +21,7 @@ jobs:
           --health-cmd "mysqladmin ping -h localhost"
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      BEFORE: 3c1b5178
+      BEFORE: 3c1b517308fd6f72d92b617708b1c840f3c31afa
       MYSQL_PWD: local-test-only
     steps:
       - uses: actions/checkout@v4
