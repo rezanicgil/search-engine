@@ -58,6 +58,7 @@ const SearchBar = ({ onSearch, initialQuery = '' }) => {
         </div>
         <input
           type="text"
+          aria-label="Search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search for content..."

@@ -1,0 +1,28 @@
+name: Client tests
+on:
+  push:
+    branches: [main]
+    paths: ['frontend/**', '.github/workflows/client.yml']
+  pull_request:
+    paths: ['frontend/**', '.github/workflows/client.yml']
+permissions:
+  contents: read
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lock
+          path: frontend/package-lock.json
+      - run: npm run build
+      - run: npm test
