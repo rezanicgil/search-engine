@@ -45,9 +45,14 @@ jobs:
           measure after .
       - name: Show the query plans
         run: |
-          for db in speed_before speed_after; do
-            echo "== $db"
-            for q in "ORDER BY score DESC, id DESC" "WHERE type = 'video' ORDER BY score DESC, id DESC" "ORDER BY published_at DESC, id DESC" "ORDER BY title ASC, id ASC"; do
-              mysql -h 127.0.0.1 -u root "$db" -e "EXPLAIN SELECT * FROM contents $q LIMIT 10\G" | grep -E " (key|rows|Extra):" | tr -s ' \n' ' '; echo " <- $q"
+          plans() {
+            for q in "ORDER BY score DESC, id DESC" "WHERE type = 'video' ORDER BY score DESC, id DESC" "ORDER BY published_at ASC, id ASC" "ORDER BY title ASC, id ASC"; do
+              mysql -h 127.0.0.1 -u root "$1" -e "EXPLAIN SELECT * FROM contents $q LIMIT 10\G" | grep -E " (key|rows|Extra):" | tr -s ' \n' ' '; echo " <- $q"
             done
-          done
+          }
+          echo "before"; plans speed_before
+          echo "after"; plans speed_after | tee after.plans
+          echo "time of the count and of the first page"
+          mysql -h 127.0.0.1 -u root speed_after -e "SET profiling = 1; SELECT COUNT(*) FROM contents; SELECT COUNT(*) FROM contents; SELECT * FROM contents ORDER BY score DESC, id DESC LIMIT 10; SHOW PROFILES" | grep -P "^[1-3]\t0\."
+          # Every list has to come from an index.
+          ! grep filesort after.plans

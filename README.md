@@ -25,11 +25,26 @@ flowchart LR
 - The sync command calculates ranking from views or reading time, likes or reactions, content type and freshness. Reads can sort by a stored score, but freshness reflects the last recalculation.
 - Search results have a TTL. Repeated queries can reuse results, but a cached result can lag behind the latest sync.
 
+### Speed
+
+The list sorts by a column and then by `id`. The first score index could not return that order, because InnoDB ends each index with an ascending `id` and the index ran in the other direction. MySQL read and sorted all rows to show ten. A [new index and one direction for both columns](backend/migrations/003_sort_with_indexes.sql) fixed it:
+
+| 200,000 generated titles | Before | After |
+| --- | --- | --- |
+| All, best score first | 125 ms | 15 ms |
+| Videos, best score first | 110 ms | 11 ms |
+| All, oldest first | 123 ms | 15 ms |
+| All, by title | 161 ms | 15 ms |
+| A word in 40,000 titles | 118 ms | 108 ms |
+| A word in 100 titles | 1 ms | 1 ms |
+
+These are medians of 40 searches without the cache. The [Search speed](.github/workflows/search-speed.yml) workflow builds both versions, measures them on the same GitHub machine and fails if a list needs a sort again. [This run](https://github.com/rezanicgil/search-engine/actions/runs/51588347788) produced the table. Most of the remaining 15 ms goes into counting the results for the page numbers. A common word is still slow, because MySQL sorts all its matches by score.
+
 ### Reliability and limits
 
 The sync identifies content by provider and external ID. A later sequential sync can update an existing record. The current upsert reads before it writes, so schedule a single sync worker when using the same feeds. Content and tags are written separately. Inspect sync errors before treating a run as complete.
 
-The unit tests cover the search conditions, the ranking formula, the request limit and parsing migration statements. The [integration workflow](.github/workflows/search.yml) starts the API against a disposable MySQL 8 database, applies the application migrations, and checks full-text search, short words, special characters, filtering, ranking and pagination over HTTP. It does not establish provider availability, search throughput or safe concurrent ingestion. The Compose environment is intended for local development.
+The unit tests cover the search conditions, the ranking formula, the request limit and parsing migration statements. The [integration workflow](.github/workflows/search.yml) starts the API against a disposable MySQL 8 database, applies the application migrations, and checks full-text search, short words, special characters, filtering, ranking and pagination over HTTP. It does not establish provider availability, behavior under many users at once or safe concurrent ingestion. The Compose environment is intended for local development.
 
 ## Run it
 
